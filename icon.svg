@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="제자의 삶 반 관리">
+  <rect width="512" height="512" rx="112" fill="#FBF3EC"/>
+  <path d="M116 432V236a140 140 0 0 1 280 0v196z" fill="#B4532A"/>
+  <path d="M146 432V240a110 110 0 0 1 220 0v192" fill="none" stroke="#FFE3D4" stroke-opacity=".35" stroke-width="6"/>
+  <g fill="none" stroke="#FFF6F0" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M256 300c-26-16-58-22-90-20v96c32-2 64 4 90 20"/>
+    <path d="M256 300c26-16 58-22 90-20v96c-32-2-64 4-90 20"/>
+    <path d="M256 300v96"/>
+  </g>
+  <circle cx="256" cy="214" r="18" fill="#FFF6F0"/>
+</svg>

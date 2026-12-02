@@ -1,0 +1,77 @@
+<!doctype html>
+<!--
+  제자의 삶 반 관리 — v1
+  v1 (2026-12-02): 첫 버전. E안(테라코타 아치) 디자인으로 홈·수강생·출석·일정·출석부 화면,
+  구글 로그인, Firebase 저장, 출석부/명단 PDF 출력, 구글 캘린더 보내기, 타임머신, 오류 알림판.
+-->
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>제자의 삶 반 관리</title>
+  <meta name="theme-color" content="#B4532A">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="제자의 삶">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Hahmlet:wght@500;700;800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..500,0..1,0&display=block">
+  <link rel="stylesheet" href="app.css?v=1">
+</head>
+<body>
+  <!-- 로딩 화면 -->
+  <div id="loading" class="loading">
+    <div class="loading-arch"><span class="sym">menu_book</span></div>
+    <p>제자의 삶 반 관리</p>
+  </div>
+
+  <!-- 로그인 화면 -->
+  <section id="login" class="login" hidden>
+    <div class="login-arch">
+      <img src="icon.svg" alt="" width="88" height="88">
+      <h1>제자의 삶<br>반 관리</h1>
+      <p>출석 · 과제 · 일정 · 출석부</p>
+    </div>
+    <button id="btnLogin" class="btn btn-primary btn-lg"><span class="sym">login</span>구글 계정으로 시작</button>
+    <p class="muted small">등록된 강사 계정으로 로그인해 주세요.</p>
+  </section>
+
+  <!-- 앱 본체 -->
+  <div id="app" class="app" hidden>
+    <header class="topbar">
+      <span class="sym topbar-icon" id="topIcon">home</span>
+      <h1 id="topTitle">홈</h1>
+      <button class="icon-btn" id="btnDrawer" aria-label="설정 열기"><span class="sym">tune</span></button>
+    </header>
+    <main id="view" class="view"></main>
+    <nav class="tabbar" id="tabbar">
+      <button data-tab="home"><span class="sym">home</span><span>홈</span></button>
+      <button data-tab="students"><span class="sym">group</span><span>수강생</span></button>
+      <button data-tab="attend"><span class="sym">how_to_reg</span><span>출석</span></button>
+      <button data-tab="schedule"><span class="sym">calendar_month</span><span>일정</span></button>
+      <button data-tab="report"><span class="sym">description</span><span>출석부</span></button>
+    </nav>
+  </div>
+
+  <!-- ⚙ 서랍 -->
+  <div id="drawerBg" class="drawer-bg" hidden></div>
+  <aside id="drawer" class="drawer" hidden aria-label="설정"></aside>
+
+  <!-- 작은 창(모달) -->
+  <div id="modalBg" class="modal-bg" hidden>
+    <div class="modal" role="dialog" aria-modal="true" id="modal"></div>
+  </div>
+
+  <!-- 알림 -->
+  <div id="toast" class="toast" hidden></div>
+
+  <!-- 인쇄 전용 영역 -->
+  <div id="printArea" class="print-area"></div>
+
+  <script src="firebase-config.js?v=1"></script>
+  <script type="module" src="app.js?v=1"></script>
+  <script src="https://artist4rhythm-hub.github.io/hyunwoo-control/connect.js" data-app="discipleship-class" defer></script>
+</body>
+</html>

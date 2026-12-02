@@ -1,0 +1,17 @@
+{
+  "name": "제자의 삶 반 관리",
+  "short_name": "제자의 삶",
+  "description": "제자의 삶 반 출석·과제·일정·출석부 관리",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FBF3EC",
+  "theme_color": "#B4532A",
+  "lang": "ko",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

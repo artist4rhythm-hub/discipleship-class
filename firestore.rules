@@ -1,0 +1,54 @@
+// 제자의 삶 반 관리 — Firestore 보안 규칙 v1
+// v1 (2026-12-02): 첫 버전.
+//  - config/admins.emails  : 수퍼관리자(모든 기수 보기, 오류 알림판)
+//  - config/instructors.emails : 기수를 새로 만들 수 있는 강사
+//  - 기수(courses)는 그 기수의 instructorEmails 에 든 강사만 읽고 쓸 수 있음
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function myEmail() { return request.auth.token.email; }
+    function inList(docName) {
+      return exists(/databases/$(database)/documents/config/$(docName)) &&
+             myEmail() in get(/databases/$(database)/documents/config/$(docName)).data.emails;
+    }
+    function isAdmin() { return signedIn() && inList('admins'); }
+    function isInstructor() { return signedIn() && (inList('instructors') || inList('admins')); }
+
+    // 관리 설정: 로그인한 사람은 읽기만, 쓰기는 Firebase 콘솔에서만
+    match /config/{docId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // 내 보기 설정(테마·글자 크기 등)
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // 기수
+    match /courses/{courseId} {
+      function isMine() { return signedIn() && myEmail() in resource.data.instructorEmails; }
+      allow read: if isAdmin() || isMine();
+      allow create: if isInstructor() && myEmail() in request.resource.data.instructorEmails;
+      allow update: if isAdmin() || (isMine() && myEmail() in request.resource.data.instructorEmails);
+      allow delete: if isAdmin();
+
+      // 타임머신(저장 직전 상태 보관)
+      match /history/{hid} {
+        function courseMine() {
+          return signedIn() && myEmail() in get(/databases/$(database)/documents/courses/$(courseId)).data.instructorEmails;
+        }
+        allow read, create, delete: if isAdmin() || courseMine();
+        allow update: if false;
+      }
+    }
+
+    // 오류 알림판: 누구나 자기 오류만 남기고, 수퍼관리자만 봄
+    match /errors/{eid} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow read, delete: if isAdmin();
+      allow update: if false;
+    }
+  }
+}

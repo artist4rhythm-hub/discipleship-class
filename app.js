@@ -1,4 +1,6 @@
-// 제자의 삶 반 관리 — app.js v3
+// 제자의 삶 반 관리 — app.js v4
+// v4 (2026-12-03): 소감문 파일 이름·크기를 출석부 화면에 바로 표시, 앱 안 미리보기(PDF·사진·워드·한글 hwpx·텍스트),
+//   소감문 전체를 한 번에 압축(zip)해서 내려받기.
 // v3 (2026-12-03): 관제탑 통계 단추를 ⚙ 서랍(관리자 칸)에도 둠(관제탑 주인에게만 보임).
 // v2 (2026-12-03): 넓은 화면 여러 칸 배치(홈·수강생·출석·일정), 출석부 미리보기 화면 폭 자동 맞춤,
 //   서랍 단추 줄바꿈 정리, 소감문 파일 보관(수강생별 올리기·내려받기·지우기) 추가.
@@ -155,6 +157,7 @@ function openCourse(id, persist = true) {
   const c = S.courses.find((x) => x.id === id); if (!c) return;
   const { id: _omit, ...data } = c;
   S.courseId = id; S.course = data; S.lastSavedJSON = JSON.stringify(data); S.week = currentWeek();
+  S.essayIdx = null; loadEssayIndex();
   if (persist) { S.prefs.lastCourse = id; savePrefs(); }
 }
 
@@ -374,13 +377,14 @@ function viewReport() {
       <button class="chip ${k === 'blank' ? 'on' : ''}" data-act="rk" data-v="blank">빈 출석부</button></div>
     <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">
       <button class="btn btn-primary btn-pill" data-act="print"><span class="sym">picture_as_pdf</span>PDF로 저장 · 인쇄</button>
+      <button class="btn btn-pill" data-act="essayZip"><span class="sym">folder_zip</span>소감문 전체 받기 (zip)${S.essayIdx ? ' · ' + Object.values(S.essayIdx).flat().length + '개' : ''}</button>
       <label class="chip" style="cursor:pointer"><input type="checkbox" data-act="phone" ${S.prefs.includePhone ? 'checked' : ''}> 연락처 포함</label>
     </div>
     ${k !== 'blank' ? `<details class="box"><summary><span class="sym">verified</span>하만수 · 소감문 · 수료<span class="state">수료 ${list.filter((s) => isDone(s.id)).length}/${list.length}</span></summary><div class="inner">
       ${list.map((s) => `<div class="row" style="flex-wrap:wrap"><b style="width:70px">${esc(s.name)}</b>
         <button class="chip ${S.course.hamansu?.[s.id] ? 'on' : ''}" data-act="flag" data-f="hamansu" data-id="${s.id}">하만수</button>
         <button class="chip ${S.course.essay?.[s.id] ? 'on' : ''}" data-act="flag" data-f="essay" data-id="${s.id}">소감문</button>
-        <button class="chip" data-act="essays" data-id="${s.id}"><span class="sym" style="font-size:16px">draft</span>파일</button>
+        ${essayChips(s.id)}<button class="chip" data-act="essays" data-id="${s.id}"><span class="sym" style="font-size:16px">${(S.essayIdx?.[s.id] || []).length ? 'folder_open' : 'upload_file'}</span>${(S.essayIdx?.[s.id] || []).length ? '파일 관리' : '파일 올리기'}</button>
         <button class="chip ${isDone(s.id) ? 'on' : ''}" data-act="done" data-id="${s.id}">수료 ${isDone(s.id) ? 'O' : 'X'}</button></div>`).join('')}
       <p class="small muted">수료는 결석 ${S.course.maxAbsent ?? 2}번 이하 + 소감문 제출이면 자동으로 O가 돼요. 단추를 누르면 직접 정할 수 있어요.</p></div></details>` : ''}
     <div class="paper-wrap" id="paperWrap">${k === 'attend' ? attendSheetHTML() : k === 'roster' ? rosterHTML() : blankSheetHTML()}</div>`;
@@ -433,7 +437,8 @@ async function loadEssayList(sid) {
     const snap = await getDocs(query(essayCol(), where('sid', '==', sid)));
     const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.at || '').localeCompare(a.at || ''));
     box.innerHTML = rows.length ? rows.map((f) => `<div class="file-row"><span class="sym" style="color:var(--accent-ink)">${fileIcon(f.name)}</span>
-      <div class="meta"><b>${esc(f.name)}</b><span>${fileSize(f.size)} · ${new Date(f.at).toLocaleDateString('ko-KR')}</span></div>
+      <button class="meta link-btn" data-act="essayView" data-id="${f.id}"><b>${esc(f.name)}</b><span>${fileSize(f.size)} · ${new Date(f.at).toLocaleDateString('ko-KR')} · 눌러서 미리보기</span></button>
+      <button class="icon-btn" data-act="essayView" data-id="${f.id}" aria-label="${esc(f.name)} 미리보기"><span class="sym">visibility</span></button>
       <button class="icon-btn" data-act="essayGet" data-id="${f.id}" aria-label="${esc(f.name)} 내려받기"><span class="sym">download</span></button>
       <button class="icon-btn" data-act="essayDel" data-id="${f.id}" data-v="${sid}" aria-label="${esc(f.name)} 지우기"><span class="sym">delete</span></button></div>`).join('')
       : '<div class="empty" style="padding:20px"><span class="sym">draft</span>아직 올린 파일이 없어요.</div>';
@@ -456,21 +461,116 @@ function essayUpload(sid) {
         n++;
       } catch (e) { toast(`${f.name}을(를) 올리지 못했어요.`); reportError(e.message, 'essayUpload'); }
     }
-    if (n) { S.course.essay = S.course.essay || {}; S.course.essay[sid] = true; scheduleSave(); render(); toast(`${n}개 파일을 보관했어요.`); }
-    loadEssayList(sid);
+    if (n) { S.course.essay = S.course.essay || {}; S.course.essay[sid] = true; scheduleSave(); toast(`${n}개 파일을 보관했어요.`); }
+    loadEssayList(sid); await loadEssayIndex();
   };
   inp.click();
 }
+/* 파일 조각을 모아 원래 파일로 */
+const blobCache = new Map();
+async function essayBlob(fid) {
+  if (blobCache.has(fid)) return blobCache.get(fid);
+  const meta = await getDoc(doc(db, 'courses', S.courseId, 'essays', fid)); const m = meta.data();
+  let b64 = '';
+  for (let i = 0; i < m.parts; i++) { const p = await getDoc(doc(db, 'courses', S.courseId, 'essays', fid, 'parts', String(i))); b64 += p.data().d; }
+  const bin = atob(b64); const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const out = { blob: new Blob([bytes], { type: m.type }), meta: m };
+  blobCache.set(fid, out); return out;
+}
+function saveBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
 async function essayGet(fid) {
+  try { toast('파일을 여는 중…'); const { blob, meta } = await essayBlob(fid); saveBlob(blob, meta.name); }
+  catch (e) { toast('파일을 열지 못했어요.'); reportError(e.message, 'essayGet'); }
+}
+/* 기수 전체 소감문 목록(이름·크기) — 출석부 화면 표시용 */
+async function loadEssayIndex() {
+  if (!S.courseId) return;
   try {
-    toast('파일을 여는 중…');
-    const meta = await getDoc(doc(db, 'courses', S.courseId, 'essays', fid)); const m = meta.data();
-    let b64 = '';
-    for (let i = 0; i < m.parts; i++) { const p = await getDoc(doc(db, 'courses', S.courseId, 'essays', fid, 'parts', String(i))); b64 += p.data().d; }
-    const bin = atob(b64); const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: m.type })); a.download = m.name; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-  } catch (e) { toast('파일을 열지 못했어요.'); reportError(e.message, 'essayGet'); }
+    const snap = await getDocs(essayCol()); const idx = {};
+    snap.docs.forEach((d) => { const f = { id: d.id, ...d.data() }; (idx[f.sid] = idx[f.sid] || []).push(f); });
+    Object.values(idx).forEach((a) => a.sort((x, y) => (y.at || '').localeCompare(x.at || '')));
+    S.essayIdx = idx; if (S.tab === 'report' || S.tab === 'students') render();
+  } catch (e) { reportError(e.message, 'essayIndex'); }
+}
+function essayChips(sid) {
+  const files = S.essayIdx?.[sid] || [];
+  return files.map((f) => `<button class="chip file-chip" data-act="essayView" data-id="${f.id}" title="${esc(f.name)} 미리보기"><span class="sym" style="font-size:16px">${fileIcon(f.name)}</span><span class="fname">${esc(f.name)}</span><span class="fsize">${fileSize(f.size)}</span></button>`).join('');
+}
+/* 외부 도구 불러오기 (필요할 때만) */
+const libs = {};
+function loadLib(src) {
+  if (!libs[src]) libs[src] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('도구를 불러오지 못했어요')); document.head.appendChild(s); });
+  return libs[src];
+}
+const JSZIP = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+const MAMMOTH = 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js';
+/* 미리보기 */
+let previewUrl = null;
+async function essayView(fid) {
+  const f = Object.values(S.essayIdx || {}).flat().find((x) => x.id === fid) || {};
+  modal(`<div class="row"><h2 style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name || '소감문')}</h2>
+      <button class="icon-btn" data-act="essayGet" data-id="${fid}" aria-label="내려받기"><span class="sym">download</span></button>
+      <button class="icon-btn" data-act="closeModal" aria-label="닫기"><span class="sym">close</span></button></div>
+    <p class="small muted">${f.size ? fileSize(f.size) : ''}${f.at ? ' · ' + new Date(f.at).toLocaleDateString('ko-KR') : ''}</p>
+    <div id="previewBox" class="preview-box"><p class="small muted">불러오는 중…</p></div>`);
+  $('#modal').classList.add('wide');
+  const box = $('#previewBox');
+  try {
+    const { blob, meta } = await essayBlob(fid);
+    const name = meta.name.toLowerCase(); const type = meta.type || '';
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(blob);
+    if (type.startsWith('image/') || /\.(png|jpe?g|gif|webp)$/.test(name)) {
+      box.innerHTML = `<img src="${previewUrl}" alt="${esc(meta.name)}" style="max-width:100%;display:block;margin:0 auto;border-radius:12px">`;
+    } else if (type === 'application/pdf' || name.endsWith('.pdf')) {
+      box.innerHTML = `<iframe src="${previewUrl}" title="${esc(meta.name)}" style="width:100%;height:70vh;border:0;border-radius:12px;background:#fff"></iframe>`;
+    } else if (type.startsWith('text/') || name.endsWith('.txt')) {
+      box.innerHTML = `<div class="reading">${esc(await blob.text()).replace(/\n/g, '<br>')}</div>`;
+    } else if (name.endsWith('.docx')) {
+      await loadLib(MAMMOTH);
+      const r = await window.mammoth.convertToHtml({ arrayBuffer: await blob.arrayBuffer() });
+      box.innerHTML = `<div class="reading">${r.value || '<p>내용이 비어 있어요.</p>'}</div>`;
+    } else if (name.endsWith('.hwpx')) {
+      await loadLib(JSZIP);
+      const zip = await window.JSZip.loadAsync(await blob.arrayBuffer());
+      const secs = Object.keys(zip.files).filter((k) => /^Contents\/section\d+\.xml$/i.test(k)).sort();
+      let html = '';
+      for (const k of secs) {
+        const xml = new DOMParser().parseFromString(await zip.file(k).async('string'), 'application/xml');
+        [...xml.getElementsByTagName('*')].filter((n) => n.localName === 'p').forEach((p) => {
+          const t = [...p.getElementsByTagName('*')].filter((n) => n.localName === 't').map((n) => n.textContent).join('');
+          html += `<p>${esc(t) || '&nbsp;'}</p>`;
+        });
+      }
+      box.innerHTML = `<div class="reading">${html || '<p>글자를 찾지 못했어요. 내려받아 한글에서 열어 주세요.</p>'}</div><p class="small muted">한글(hwpx) 파일은 글자만 보여 드려요. 표·그림은 내려받아 확인해 주세요.</p>`;
+    } else {
+      box.innerHTML = `<div class="empty"><span class="sym">description</span>이 파일 형식(${esc(meta.name.split('.').pop())})은 앱 안에서 미리 볼 수 없어요.<br>내려받아 열어 주세요.</div>
+        <div class="btn-row"><button class="btn btn-primary" data-act="essayGet" data-id="${fid}"><span class="sym">download</span>내려받기</button></div>`;
+    }
+  } catch (e) { box.innerHTML = '<p class="small muted">미리보기를 열지 못했어요. 내려받아 확인해 주세요.</p>'; reportError(e.message, 'essayView'); }
+}
+/* 소감문 전체 압축 내려받기 */
+async function essayZip() {
+  const all = Object.entries(S.essayIdx || {}).flatMap(([sid, fs]) => fs.map((f) => ({ ...f, sid })));
+  if (!all.length) { toast('보관된 소감문 파일이 없어요.'); return; }
+  try {
+    toast(`소감문 ${all.length}개를 묶는 중…`);
+    await loadLib(JSZIP);
+    const zip = new window.JSZip(); const used = new Set();
+    for (const f of all) {
+      const who = S.course.students.find((s) => s.id === f.sid)?.name || '이름없음';
+      let fname = `${who}_${f.name}`.replace(/[\\/:*?"<>|]/g, '_'); let k = 2;
+      while (used.has(fname)) { fname = fname.replace(/(\.[^.]*)?$/, `_${k++}$1`); }
+      used.add(fname);
+      const { blob } = await essayBlob(f.id); zip.file(fname, blob);
+    }
+    const out = await zip.generateAsync({ type: 'blob' });
+    saveBlob(out, `제자의삶_${S.course.name}_${S.course.team}_소감문.zip`.replace(/\s+/g, ''));
+    toast('압축 파일을 내려받았어요.');
+  } catch (e) { toast('압축하지 못했어요: ' + e.message); reportError(e.message, 'essayZip'); }
 }
 async function essayDel(fid, sid) {
   if (!confirm('이 파일을 지울까요? 지운 파일은 되돌릴 수 없어요.')) return;
@@ -479,7 +579,7 @@ async function essayDel(fid, sid) {
     const n = meta.data()?.parts || 0;
     for (let i = 0; i < n; i++) await deleteDoc(doc(db, 'courses', S.courseId, 'essays', fid, 'parts', String(i)));
     await deleteDoc(doc(db, 'courses', S.courseId, 'essays', fid));
-    toast('지웠어요.'); loadEssayList(sid);
+    blobCache.delete(fid); toast('지웠어요.'); loadEssayList(sid); loadEssayIndex();
   } catch (e) { toast('지우지 못했어요.'); reportError(e.message, 'essayDel'); }
 }
 
@@ -497,7 +597,7 @@ function openDrawer() {
     ${c ? `<details class="box"><summary><span class="sym">history</span>타임머신<span class="state">최근 15개 보관</span></summary><div class="inner" id="historyBox"><button class="btn" data-act="loadHistory">저장 기록 보기</button></div></details>` : ''}
     ${S.isAdmin ? `<details class="box"><summary><span class="sym">shield_person</span>관리자<span class="state">관제탑</span></summary><div class="inner" id="adminBox"><div class="btn-row"><button class="btn" data-act="loadErrors"><span class="sym">bug_report</span>오류 알림판 보기</button><button class="btn" data-hc-menu type="button"><span class="sym">bar_chart</span>접속 통계</button></div><p class="small muted">관리자는 모든 강사의 기수를 볼 수 있어요. 강사 추가는 기수 정보의 «강사 구글 메일»에 넣으면 돼요.</p></div></details>` : ''}
     <div class="card" style="margin-top:6px"><p class="small muted">로그인: ${esc(S.user.email)}</p><button class="btn" style="margin-top:8px" data-act="logout"><span class="sym">logout</span>로그아웃</button></div>
-    <p class="small muted" style="text-align:center;margin-top:14px">제자의 삶 반 관리 v3</p>`;
+    <p class="small muted" style="text-align:center;margin-top:14px">제자의 삶 반 관리 v4</p>`;
   d.hidden = false; $('#drawerBg').hidden = false;
 }
 function closeDrawer() { $('#drawer').hidden = true; $('#drawerBg').hidden = true; }
@@ -505,7 +605,7 @@ $('#btnDrawer').onclick = openDrawer; $('#drawerBg').onclick = closeDrawer;
 
 /* ───────── 작은 창 ───────── */
 function modal(html) { $('#modal').innerHTML = html; $('#modalBg').hidden = false; }
-function closeModal() { $('#modalBg').hidden = true; }
+function closeModal() { $('#modalBg').hidden = true; $('#modal').classList.remove('wide'); if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; } }
 $('#modalBg').addEventListener('click', (e) => { if (e.target.id === 'modalBg') closeModal(); });
 
 function courseForm(c = {}) {
@@ -667,6 +767,8 @@ document.addEventListener('click', async (e) => {
     case 'essays': openEssays(id); break;
     case 'essayUpload': essayUpload(id); break;
     case 'essayGet': essayGet(id); break;
+    case 'essayView': essayView(id); break;
+    case 'essayZip': essayZip(); break;
     case 'essayDel': essayDel(id, v); break;
     case 'closeDrawer': closeDrawer(); break;
     case 'closeModal': closeModal(); break;

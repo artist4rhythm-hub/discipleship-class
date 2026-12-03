@@ -1,4 +1,6 @@
-/* 제자의 삶 반 관리 — v3 공통 부품 규격
+/* 제자의 삶 반 관리 — v4 공통 부품 규격
+   v4 (2026-12-03): 소감문 파일 칩(이름·크기), 넓은 미리보기 창, 읽기용 글꼴 영역.
+   이전: v3
    v3 (2026-12-03): 관제탑 통계 자리(data-hc-menu)는 관제탑 주인에게만, 왼쪽 메뉴 맨 아래(휴대폰은 서랍). 인쇄 때 숨김.
    이전: v2
    v2 (2026-12-03): 넓은 화면은 왼쪽 메뉴+여러 칸 배치, 출석부 미리보기 화면 폭 자동 맞춤,
@@ -225,3 +227,13 @@ details.box .inner{padding:0 16px 16px;display:flex;flex-direction:column;gap:10
 html.hc-owner [data-hc-menu]{display:inline-flex!important}
 @media (max-width:1023px){ html.hc-owner .tabbar [data-hc-menu]{display:none!important} }
 @media (min-width:1024px){ html.hc-owner .tabbar [data-hc-menu]{display:flex!important;margin-top:auto;opacity:.85} }
+
+/* ───── v4: 소감문 파일 칩·미리보기 ───── */
+.file-chip{max-width:min(320px,100%);gap:6px;color:var(--text)}
+.file-chip .fname{overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:200px}
+.file-chip .fsize{color:var(--muted);flex-shrink:0}
+.link-btn{border:0;background:transparent;text-align:left;padding:0;cursor:pointer;font:inherit;color:inherit}
+.modal.wide{width:min(960px,100%)}
+.preview-box{background:var(--surface);border-radius:20px;padding:14px;max-height:72vh;overflow:auto}
+.reading{font-family:'MaruBuri','Gowun Batang','Hahmlet',serif;font-size:calc(16px * var(--scale));line-height:1.85;color:var(--text);max-width:720px;margin:0 auto;padding:8px 6px;word-break:keep-all}
+.reading p{margin:0 0 .6em}

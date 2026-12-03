@@ -1,4 +1,6 @@
-/* 제자의 삶 반 관리 — v2 공통 부품 규격
+/* 제자의 삶 반 관리 — v3 공통 부품 규격
+   v3 (2026-12-03): 관제탑 통계 자리(data-hc-menu)는 관제탑 주인에게만, 왼쪽 메뉴 맨 아래(휴대폰은 서랍). 인쇄 때 숨김.
+   이전: v2
    v2 (2026-12-03): 넓은 화면은 왼쪽 메뉴+여러 칸 배치, 출석부 미리보기 화면 폭 자동 맞춤,
    단추·칩 글자 줄바꿈 금지(공간이 좁으면 단추째 다음 줄로), 소감문 파일 목록 모양 추가.
    이전: v1 (E안 테라코타 아치)
@@ -177,7 +179,7 @@ details.box .inner{padding:0 16px 16px;display:flex;flex-direction:column;gap:10
 .print-area{display:none}
 @media print{
   body{background:#fff}
-  #app,#login,#loading,#drawer,#drawerBg,#modalBg,#toast{display:none!important}
+  #app,#login,#loading,#drawer,#drawerBg,#modalBg,#toast,#hc-stats-btn,#hc-stats-pane{display:none!important}
   .print-area{display:block}
   .print-area .paper{width:auto;min-height:0;padding:0;box-shadow:none}
 }
@@ -217,3 +219,9 @@ details.box .inner{padding:0 16px 16px;display:flex;flex-direction:column;gap:10
   .split.wide-left{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
 }
 @media (min-width:1600px){ .view{max-width:1560px} }
+
+/* ───── v3: 관제탑 통계 자리 ───── */
+[data-hc-menu]{display:none!important}
+html.hc-owner [data-hc-menu]{display:inline-flex!important}
+@media (max-width:1023px){ html.hc-owner .tabbar [data-hc-menu]{display:none!important} }
+@media (min-width:1024px){ html.hc-owner .tabbar [data-hc-menu]{display:flex!important;margin-top:auto;opacity:.85} }

@@ -1,4 +1,5 @@
-// 제자의 삶 반 관리 — app.js v2
+// 제자의 삶 반 관리 — app.js v3
+// v3 (2026-12-03): 관제탑 통계 단추를 ⚙ 서랍(관리자 칸)에도 둠(관제탑 주인에게만 보임).
 // v2 (2026-12-03): 넓은 화면 여러 칸 배치(홈·수강생·출석·일정), 출석부 미리보기 화면 폭 자동 맞춤,
 //   서랍 단추 줄바꿈 정리, 소감문 파일 보관(수강생별 올리기·내려받기·지우기) 추가.
 // v1 (2026-12-02): 첫 버전. 화면 5개(홈·수강생·출석·일정·출석부), 구글 로그인, Firestore 저장,
@@ -494,9 +495,9 @@ function openDrawer() {
       <p class="small muted">화면 밝기</p><div class="row" style="gap:6px">${[['system', '기기 따라'], ['light', '밝게'], ['dark', '어둡게']].map(([v, t]) => `<button class="chip ${S.prefs.theme === v ? 'on' : ''}" data-act="theme" data-v="${v}">${t}</button>`).join('')}</div>
       <p class="small muted">글자 크기</p><div class="row" style="gap:6px">${[[1, '보통'], [1.15, '크게'], [1.3, '아주 크게']].map(([v, t]) => `<button class="chip ${S.prefs.scale == v ? 'on' : ''}" data-act="scale" data-v="${v}">${t}</button>`).join('')}</div></div></details>
     ${c ? `<details class="box"><summary><span class="sym">history</span>타임머신<span class="state">최근 15개 보관</span></summary><div class="inner" id="historyBox"><button class="btn" data-act="loadHistory">저장 기록 보기</button></div></details>` : ''}
-    ${S.isAdmin ? `<details class="box"><summary><span class="sym">shield_person</span>관리자<span class="state">관제탑</span></summary><div class="inner" id="adminBox"><button class="btn" data-act="loadErrors">오류 알림판 보기</button><p class="small muted">관리자는 모든 강사의 기수를 볼 수 있어요. 강사 추가는 기수 정보의 «강사 구글 메일»에 넣으면 돼요.</p></div></details>` : ''}
+    ${S.isAdmin ? `<details class="box"><summary><span class="sym">shield_person</span>관리자<span class="state">관제탑</span></summary><div class="inner" id="adminBox"><div class="btn-row"><button class="btn" data-act="loadErrors"><span class="sym">bug_report</span>오류 알림판 보기</button><button class="btn" data-hc-menu type="button"><span class="sym">bar_chart</span>접속 통계</button></div><p class="small muted">관리자는 모든 강사의 기수를 볼 수 있어요. 강사 추가는 기수 정보의 «강사 구글 메일»에 넣으면 돼요.</p></div></details>` : ''}
     <div class="card" style="margin-top:6px"><p class="small muted">로그인: ${esc(S.user.email)}</p><button class="btn" style="margin-top:8px" data-act="logout"><span class="sym">logout</span>로그아웃</button></div>
-    <p class="small muted" style="text-align:center;margin-top:14px">제자의 삶 반 관리 v2</p>`;
+    <p class="small muted" style="text-align:center;margin-top:14px">제자의 삶 반 관리 v3</p>`;
   d.hidden = false; $('#drawerBg').hidden = false;
 }
 function closeDrawer() { $('#drawer').hidden = true; $('#drawerBg').hidden = true; }

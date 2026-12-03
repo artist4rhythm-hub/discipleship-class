@@ -1,9 +1,10 @@
 <!doctype html>
 <!--
-  제자의 삶 반 관리 — v2
+  제자의 삶 반 관리 — v3
   v1 (2026-12-02): 첫 버전. E안(테라코타 아치) 디자인으로 홈·수강생·출석·일정·출석부 화면,
   구글 로그인, Firebase 저장, 출석부/명단 PDF 출력, 구글 캘린더 보내기, 타임머신, 오류 알림판.
   v2 (2026-12-03): 넓은 화면 배치·출석부 자동 맞춤·단추 줄바꿈 정리·소감문 파일 보관.
+  v3 (2026-12-03): 관제탑 통계 단추를 왼쪽 메뉴(휴대폰은 ⚙ 서랍)로 옮김, 인쇄 화면에서 숨김.
 -->
 <html lang="ko">
 <head>
@@ -19,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Hahmlet:wght@500;700;800&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..500,0..1,0&display=block">
-  <link rel="stylesheet" href="app.css?v=2">
+  <link rel="stylesheet" href="app.css?v=3">
 </head>
 <body>
   <!-- 로딩 화면 -->
@@ -53,6 +54,7 @@
       <button data-tab="attend"><span class="sym">how_to_reg</span><span>출석</span></button>
       <button data-tab="schedule"><span class="sym">calendar_month</span><span>일정</span></button>
       <button data-tab="report"><span class="sym">description</span><span>출석부</span></button>
+      <button data-hc-menu class="hc-menu" type="button"><span class="sym">bar_chart</span><span>접속 통계</span></button>
     </nav>
   </div>
 
@@ -71,8 +73,8 @@
   <!-- 인쇄 전용 영역 -->
   <div id="printArea" class="print-area"></div>
 
-  <script src="firebase-config.js?v=2"></script>
-  <script type="module" src="app.js?v=2"></script>
-  <script src="https://artist4rhythm-hub.github.io/hyunwoo-control/connect.js" data-app="discipleship-class" defer></script>
+  <script src="firebase-config.js?v=3"></script>
+  <script type="module" src="app.js?v=3"></script>
+  <script src="https://artist4rhythm-hub.github.io/hyunwoo-control/connect.js" data-app="discipleship-class" data-menu defer></script>
 </body>
 </html>

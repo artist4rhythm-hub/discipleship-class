@@ -1,4 +1,5 @@
-// 제자의 삶 반 관리 — Firestore 보안 규칙 v1
+// 제자의 삶 반 관리 — Firestore 보안 규칙 v2
+// v2 (2026-12-03): 소감문 파일 보관(courses/{기수}/essays, 파일 조각 parts) 규칙 추가.
 // v1 (2026-12-02): 첫 버전.
 //  - config/admins.emails  : 수퍼관리자(모든 기수 보기, 오류 알림판)
 //  - config/instructors.emails : 기수를 새로 만들 수 있는 강사
@@ -14,6 +15,9 @@ service cloud.firestore {
     }
     function isAdmin() { return signedIn() && inList('admins'); }
     function isInstructor() { return signedIn() && (inList('instructors') || inList('admins')); }
+    function courseMine(courseId) {
+      return signedIn() && myEmail() in get(/databases/$(database)/documents/courses/$(courseId)).data.instructorEmails;
+    }
 
     // 관리 설정: 로그인한 사람은 읽기만, 쓰기는 Firebase 콘솔에서만
     match /config/{docId} {
@@ -36,11 +40,18 @@ service cloud.firestore {
 
       // 타임머신(저장 직전 상태 보관)
       match /history/{hid} {
-        function courseMine() {
-          return signedIn() && myEmail() in get(/databases/$(database)/documents/courses/$(courseId)).data.instructorEmails;
-        }
-        allow read, create, delete: if isAdmin() || courseMine();
+        allow read, create, delete: if isAdmin() || courseMine(courseId);
         allow update: if false;
+      }
+
+      // 소감문 파일 (목록 정보 + 파일 조각)
+      match /essays/{fid} {
+        allow read, create, delete: if isAdmin() || courseMine(courseId);
+        allow update: if false;
+        match /parts/{pid} {
+          allow read, create, delete: if isAdmin() || courseMine(courseId);
+          allow update: if false;
+        }
       }
     }
 

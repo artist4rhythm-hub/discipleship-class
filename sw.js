@@ -1,6 +1,6 @@
-// 제자의 삶 반 관리 — 서비스 워커 v1 (화면 파일만 보관, 자료는 항상 Firebase에서)
-const CACHE = 'disciple-class-v1';
-const FILES = ['./', 'index.html', 'app.css?v=1', 'app.js?v=1', 'firebase-config.js?v=1', 'icon.svg', 'manifest.webmanifest'];
+// 제자의 삶 반 관리 — 서비스 워커 v2 (화면 파일만 보관, 자료는 항상 Firebase에서)
+const CACHE = 'disciple-class-v2';
+const FILES = ['./', 'index.html', 'app.css?v=2', 'app.js?v=2', 'firebase-config.js?v=2', 'icon.svg', 'manifest.webmanifest'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

@@ -1,4 +1,6 @@
-// 제자의 삶 반 관리 — app.js v1
+// 제자의 삶 반 관리 — app.js v2
+// v2 (2026-12-03): 넓은 화면 여러 칸 배치(홈·수강생·출석·일정), 출석부 미리보기 화면 폭 자동 맞춤,
+//   서랍 단추 줄바꿈 정리, 소감문 파일 보관(수강생별 올리기·내려받기·지우기) 추가.
 // v1 (2026-12-02): 첫 버전. 화면 5개(홈·수강생·출석·일정·출석부), 구글 로그인, Firestore 저장,
 //   타임머신(문서당 최근 15개), 오류 알림판, 출석부·명단 PDF(인쇄), 구글 캘린더 보내기, JSON 가져오기.
 
@@ -165,6 +167,7 @@ function render() {
   const v = $('#view');
   if (!S.course) { v.innerHTML = viewNoCourse(); return; }
   v.innerHTML = ({ home: viewHome, students: viewStudents, attend: viewAttend, schedule: viewSchedule, report: viewReport })[S.tab]();
+  fitPapers();
 }
 document.getElementById('tabbar').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-tab]'); if (!b) return;
@@ -202,9 +205,10 @@ function viewHome() {
     ...ws.filter((x) => x.date >= today).map((x) => ({ date: x.date, title: x.title, sub: `${DOW[parse(x.date).getDay()]} ${c.time || ''}${snackNames(x.no) ? ' · 간식 ' + snackNames(x.no) : ''}` })),
     ...(c.events || []).filter((e) => e.date >= today).map((e) => ({ date: e.date, title: e.title, sub: e.note || '행사' }))
   ].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
-  return `<div class="stack">
+  return `<div class="split wide-left"><div class="stack">
     ${archHead(w ? `${mdK(w.date)} · ${esc(c.time || '')}` : '', cur, '주차', `${esc(c.name)} ${esc(c.team)} · ${activeStudents().length}명`,
       `<a href="#" class="btn btn-pill" style="margin-top:14px;height:44px;background:var(--on-accent);color:var(--accent-ink);border:0" data-act="goAttend">출석 체크하기</a>`)}
+    </div><div class="stack">
     <div class="grid2">
       <div class="card row"><div class="ring" style="--p:${att}"><b>${att}%</b></div><div><p class="small muted">누적 출석</p><p class="small muted">${before.weeks}주 · 지각 ${before.L} · 결석 ${before.X}</p></div></div>
       <div class="card row"><div class="ring" style="--p:${hw}"><b>${hw}%</b></div><div><p class="small muted">누적 과제</p><p class="small muted">${before.H}/${before.slots}</p></div></div>
@@ -214,7 +218,7 @@ function viewHome() {
     <div class="card"><p style="font-weight:700;margin-bottom:6px">다가오는 일정</p>
       ${upcoming.length ? upcoming.map((u) => `<div class="row" style="padding:8px 0;border-top:1px solid var(--line)"><span class="ev-badge" style="border-radius:23px 23px 10px 10px;background:var(--bg);color:var(--text)">${md(u.date)}</span><div><b>${esc(u.title)}</b><p class="small muted">${esc(u.sub)}</p></div></div>`).join('') : '<p class="muted small">남은 일정이 없어요. 수고 많으셨어요!</p>'}
     </div>
-  </div>`;
+  </div></div>`;
 }
 
 function viewStudents() {
@@ -229,10 +233,11 @@ function viewStudents() {
       ${['전체', ...cells].map((c) => `<button class="chip ${S.stuFilter === c ? 'on' : ''}" data-act="stuFilter" data-v="${esc(c)}">${esc(c)}</button>`).join('')}
       <button class="chip" data-act="pasteStudents"><span class="sym" style="font-size:16px">content_paste</span>붙여넣기</button>
     </div>
-    <div class="stack">${shown.length ? shown.map((s) => `
+    <div class="auto-grid">${shown.length ? shown.map((s) => `
       <div class="person square" style="${s.dropped ? 'opacity:.55' : ''}">${avatar(s, list.indexOf(s))}
         <div class="who"><b>${esc(s.name)} <span class="tag">${esc(s.cell || '셀 없음')}</span>${s.dropped ? ' <span class="tag">중도</span>' : ''}</b>
-          <span>셀리더 ${esc(s.leader || '—')} · 후원자 ${esc(s.sponsor || '—')}</span></div>
+          <span>셀리더 ${esc(s.leader || '—')} · 후원자 ${esc(s.sponsor || '—')}${S.course.essay?.[s.id] ? ' · 소감문 제출' : ''}</span></div>
+        <button class="icon-btn" data-act="essays" data-id="${s.id}" aria-label="${esc(s.name)} 소감문 파일"><span class="sym" style="color:var(--accent-ink)">draft</span></button>
         ${s.phone ? `<a class="icon-btn" href="tel:${esc(s.phone)}" aria-label="${esc(s.name)}에게 전화"><span class="sym" style="color:var(--accent-ink)">call</span></a>` : ''}
         <button class="icon-btn" data-act="editStudent" data-id="${s.id}" aria-label="${esc(s.name)} 고치기"><span class="sym">edit</span></button>
       </div>`).join('') : `<div class="empty"><span class="sym">person_add</span>수강생을 추가해 주세요.</div>`}</div>`;
@@ -253,7 +258,7 @@ function viewAttend() {
       <span class="small muted">과제 <b style="color:var(--text);font-size:17px">${H}/${list.length}</b></span>
       <button class="btn btn-sm btn-pill" data-act="allPresent">모두 출석</button>
     </div>
-    ${list.map((s, i) => { const r = rec(s.id, w.no); return `
+    <div class="auto-grid">${list.map((s, i) => { const r = rec(s.id, w.no); return `
       <div class="attend-card">
         <div class="row">${avatar(s, i)}<div class="who" style="flex:1;min-width:0"><b>${esc(s.name)}</b><span class="small muted">${esc(s.cell || '')}</span></div>
           <div class="seg" role="group" aria-label="${esc(s.name)} 출석">
@@ -266,7 +271,7 @@ function viewAttend() {
             ${[['O', '다 함'], ['P', '일부'], ['X', '안 함']].map(([k, t]) => `<button class="${r.h === k ? (k === 'O' ? 'on-O' : k === 'P' ? 'on-L' : 'on-X') : ''}" data-act="hw" data-id="${s.id}" data-v="${k}">${t}</button>`).join('')}
           </div>
         </div>
-      </div>`; }).join('')}
+      </div>`; }).join('')}</div>
     <div class="card"><p style="font-weight:700;margin-bottom:8px">간식 섬김 · ${w.no}주차</p>
       <div class="row" style="flex-wrap:wrap;gap:6px">
         <button class="chip ${snack.has('T') ? 'on' : ''}" data-act="snack" data-id="T">${esc(S.course.instructor || '강사')}</button>
@@ -303,18 +308,20 @@ function viewSchedule() {
       <p style="font-family:var(--display);font-size:30px;font-weight:700">${m.getMonth() + 1}월</p>
       <button class="icon-btn" data-act="calNext" aria-label="다음 달"><span class="sym">chevron_right</span></button></div>
       <span class="small muted">${wsInMonth.length ? `${wsInMonth[0].no}주차 ~ ${wsInMonth[wsInMonth.length - 1].no}주차` : ''}</span></div>
+    <div class="split"><div>
     <div class="card"><div class="cal">${cells}</div></div>
-    <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">
+    <div class="btn-row" style="margin-top:12px">
       <button class="btn btn-pill" data-act="addEvent"><span class="sym">add</span>행사 추가</button>
       <button class="btn btn-pill" data-act="addOff"><span class="sym">event_busy</span>쉬는 주 추가</button>
       <button class="btn btn-pill btn-dark" data-act="gcal" ${gReady ? '' : 'disabled title="설정에서 구글 클라이언트 ID가 필요해요"'}><span class="sym">sync</span>구글 캘린더로 보내기</button>
     </div>
     ${c.gcal?.syncedAt ? `<p class="small muted" style="margin:8px 4px 0">마지막 보낸 때: ${new Date(c.gcal.syncedAt).toLocaleString('ko-KR')}</p>` : ''}
-    <p class="section-title">이번 기수 일정</p>
+    </div><div>
+    <p class="section-title" style="margin-top:4px">이번 기수 일정</p>
     <div class="stack">${all.map((e) => `<div class="ev-row"><span class="ev-badge" style="${e.kind === 'off' ? 'background:var(--surface2);color:var(--muted)' : e.kind === 'e' ? 'background:var(--late-soft);color:var(--text)' : ''}">${md(e.date)}</span>
       <b style="flex:1">${esc(e.title)}</b><span class="small muted">${esc(e.sub)}</span>
       ${e.kind === 'e' ? `<button class="icon-btn" data-act="delEvent" data-id="${e.id}" aria-label="행사 지우기"><span class="sym">close</span></button>` : ''}
-      ${e.kind === 'off' ? `<button class="icon-btn" data-act="delOff" data-v="${e.date}" aria-label="쉬는 주 취소"><span class="sym">close</span></button>` : ''}</div>`).join('')}</div>`;
+      ${e.kind === 'off' ? `<button class="icon-btn" data-act="delOff" data-v="${e.date}" aria-label="쉬는 주 취소"><span class="sym">close</span></button>` : ''}</div>`).join('')}</div></div></div>`;
 }
 
 /* ───────── 출석부 문서 ───────── */
@@ -372,6 +379,7 @@ function viewReport() {
       ${list.map((s) => `<div class="row" style="flex-wrap:wrap"><b style="width:70px">${esc(s.name)}</b>
         <button class="chip ${S.course.hamansu?.[s.id] ? 'on' : ''}" data-act="flag" data-f="hamansu" data-id="${s.id}">하만수</button>
         <button class="chip ${S.course.essay?.[s.id] ? 'on' : ''}" data-act="flag" data-f="essay" data-id="${s.id}">소감문</button>
+        <button class="chip" data-act="essays" data-id="${s.id}"><span class="sym" style="font-size:16px">draft</span>파일</button>
         <button class="chip ${isDone(s.id) ? 'on' : ''}" data-act="done" data-id="${s.id}">수료 ${isDone(s.id) ? 'O' : 'X'}</button></div>`).join('')}
       <p class="small muted">수료는 결석 ${S.course.maxAbsent ?? 2}번 이하 + 소감문 제출이면 자동으로 O가 돼요. 단추를 누르면 직접 정할 수 있어요.</p></div></details>` : ''}
     <div class="paper-wrap" id="paperWrap">${k === 'attend' ? attendSheetHTML() : k === 'roster' ? rosterHTML() : blankSheetHTML()}</div>`;
@@ -390,8 +398,88 @@ function doPrint() {
   if (!st) { st = document.createElement('style'); st.id = 'pageStyle'; document.head.appendChild(st); }
   st.textContent = `@page{size:A4 ${landscape ? 'landscape' : 'portrait'};margin:10mm}`;
   $('#printArea').innerHTML = $('#paperWrap').innerHTML;
+  $('#printArea').querySelectorAll('.paper').forEach((p) => { p.style.zoom = ''; });
   const old = document.title; document.title = `${S.course.title || S.course.team}_${k === 'attend' ? '최종출석부' : k === 'roster' ? '명단행사기록' : '출석부'}`;
   setTimeout(() => { window.print(); document.title = old; }, 50);
+}
+
+/* ───────── 출석부 미리보기: 화면 폭에 맞춰 자동 크기 ───────── */
+function fitPapers() {
+  const wrap = document.getElementById('paperWrap'); if (!wrap) return;
+  const p = wrap.querySelector('.paper'); if (!p) return;
+  p.style.zoom = 1;
+  const avail = wrap.clientWidth - 24; const natural = p.offsetWidth;
+  p.style.zoom = natural > 0 ? Math.min(1.25, avail / natural) : 1;
+}
+let fitTimer; window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitPapers, 120); });
+
+/* ───────── 소감문 파일 보관 (Firestore에 조각으로 저장, 파일당 10MB) ───────── */
+const ESSAY_MAX = 10 * 1024 * 1024; const PART = 700000;
+const essayCol = () => collection(db, 'courses', S.courseId, 'essays');
+const fileSize = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
+const fileIcon = (name) => /\.(png|jpe?g|gif|heic|webp)$/i.test(name) ? 'image' : /\.pdf$/i.test(name) ? 'picture_as_pdf' : 'description';
+function openEssays(sid) {
+  const s = S.course.students.find((x) => x.id === sid); if (!s) return;
+  modal(`<h2>${esc(s.name)} · 소감문</h2>
+    <p class="small muted">받은 소감문 파일(한글·워드·PDF·사진 등)을 올려 두면 이 기수에 함께 보관돼요. 파일 하나에 10MB까지.</p>
+    <div id="essayList" class="stack"><p class="small muted">불러오는 중…</p></div>
+    <div class="btn-row"><button class="btn btn-primary" data-act="essayUpload" data-id="${sid}"><span class="sym">upload_file</span>파일 올리기</button><button class="btn" data-act="closeModal">닫기</button></div>`);
+  loadEssayList(sid);
+}
+async function loadEssayList(sid) {
+  const box = document.getElementById('essayList'); if (!box) return;
+  try {
+    const snap = await getDocs(query(essayCol(), where('sid', '==', sid)));
+    const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+    box.innerHTML = rows.length ? rows.map((f) => `<div class="file-row"><span class="sym" style="color:var(--accent-ink)">${fileIcon(f.name)}</span>
+      <div class="meta"><b>${esc(f.name)}</b><span>${fileSize(f.size)} · ${new Date(f.at).toLocaleDateString('ko-KR')}</span></div>
+      <button class="icon-btn" data-act="essayGet" data-id="${f.id}" aria-label="${esc(f.name)} 내려받기"><span class="sym">download</span></button>
+      <button class="icon-btn" data-act="essayDel" data-id="${f.id}" data-v="${sid}" aria-label="${esc(f.name)} 지우기"><span class="sym">delete</span></button></div>`).join('')
+      : '<div class="empty" style="padding:20px"><span class="sym">draft</span>아직 올린 파일이 없어요.</div>';
+  } catch (e) { box.innerHTML = '<p class="small muted">목록을 불러오지 못했어요.</p>'; reportError(e.message, 'essayList'); }
+}
+function fileToB64(f) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(f); }); }
+function essayUpload(sid) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true;
+  inp.accept = '.hwp,.hwpx,.doc,.docx,.pdf,.txt,.rtf,.pages,image/*,application/pdf';
+  inp.onchange = async () => {
+    let n = 0;
+    for (const f of inp.files) {
+      if (f.size > ESSAY_MAX) { toast(`${f.name}: 10MB가 넘어서 올리지 못했어요.`); continue; }
+      try {
+        toast(`${f.name} 올리는 중…`);
+        const b64 = await fileToB64(f); const parts = [];
+        for (let i = 0; i < b64.length; i += PART) parts.push(b64.slice(i, i + PART));
+        const ref = await addDoc(essayCol(), { sid, name: f.name, type: f.type || 'application/octet-stream', size: f.size, parts: parts.length, at: new Date().toISOString(), by: S.user.email });
+        for (let i = 0; i < parts.length; i++) await setDoc(doc(db, 'courses', S.courseId, 'essays', ref.id, 'parts', String(i)), { d: parts[i] });
+        n++;
+      } catch (e) { toast(`${f.name}을(를) 올리지 못했어요.`); reportError(e.message, 'essayUpload'); }
+    }
+    if (n) { S.course.essay = S.course.essay || {}; S.course.essay[sid] = true; scheduleSave(); render(); toast(`${n}개 파일을 보관했어요.`); }
+    loadEssayList(sid);
+  };
+  inp.click();
+}
+async function essayGet(fid) {
+  try {
+    toast('파일을 여는 중…');
+    const meta = await getDoc(doc(db, 'courses', S.courseId, 'essays', fid)); const m = meta.data();
+    let b64 = '';
+    for (let i = 0; i < m.parts; i++) { const p = await getDoc(doc(db, 'courses', S.courseId, 'essays', fid, 'parts', String(i))); b64 += p.data().d; }
+    const bin = atob(b64); const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: m.type })); a.download = m.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  } catch (e) { toast('파일을 열지 못했어요.'); reportError(e.message, 'essayGet'); }
+}
+async function essayDel(fid, sid) {
+  if (!confirm('이 파일을 지울까요? 지운 파일은 되돌릴 수 없어요.')) return;
+  try {
+    const meta = await getDoc(doc(db, 'courses', S.courseId, 'essays', fid));
+    const n = meta.data()?.parts || 0;
+    for (let i = 0; i < n; i++) await deleteDoc(doc(db, 'courses', S.courseId, 'essays', fid, 'parts', String(i)));
+    await deleteDoc(doc(db, 'courses', S.courseId, 'essays', fid));
+    toast('지웠어요.'); loadEssayList(sid);
+  } catch (e) { toast('지우지 못했어요.'); reportError(e.message, 'essayDel'); }
 }
 
 /* ───────── ⚙ 서랍 ───────── */
@@ -400,7 +488,7 @@ function openDrawer() {
   d.innerHTML = `<div class="row" style="margin-bottom:14px"><h2 style="flex:1;font-family:var(--display);font-size:22px">설정</h2><button class="icon-btn" data-act="closeDrawer" aria-label="닫기"><span class="sym">close</span></button></div>
     <details class="box" open><summary><span class="sym">menu_book</span>기수<span class="state">${c ? esc(c.name + ' · ' + c.team) : '없음'}</span></summary><div class="inner">
       ${S.courses.map((x) => `<button class="btn ${x.id === S.courseId ? 'btn-dark' : ''}" data-act="pickCourse" data-id="${x.id}">${esc(x.name)} · ${esc(x.team)}</button>`).join('')}
-      <div class="row"><button class="btn btn-primary" data-act="newCourse"><span class="sym">add</span>새 기수</button><button class="btn" data-act="importJSON"><span class="sym">upload_file</span>가져오기</button>${c ? '<button class="btn" data-act="exportJSON"><span class="sym">download</span>내보내기</button>' : ''}</div>
+      <div class="btn-row"><button class="btn btn-primary" data-act="newCourse"><span class="sym">add</span>새 기수</button><button class="btn" data-act="importJSON"><span class="sym">upload_file</span>가져오기</button>${c ? '<button class="btn" data-act="exportJSON"><span class="sym">download</span>내보내기</button>' : ''}</div>
       ${c ? '<button class="btn" data-act="editCourse"><span class="sym">edit</span>이 기수 정보 고치기</button>' : ''}</div></details>
     <details class="box"><summary><span class="sym">palette</span>보기<span class="state">${{ system: '기기 따라', light: '밝게', dark: '어둡게' }[S.prefs.theme]} · ${{ 1: '보통', 1.15: '크게', 1.3: '아주 크게' }[S.prefs.scale] || '보통'}</span></summary><div class="inner">
       <p class="small muted">화면 밝기</p><div class="row" style="gap:6px">${[['system', '기기 따라'], ['light', '밝게'], ['dark', '어둡게']].map(([v, t]) => `<button class="chip ${S.prefs.theme === v ? 'on' : ''}" data-act="theme" data-v="${v}">${t}</button>`).join('')}</div>
@@ -408,7 +496,7 @@ function openDrawer() {
     ${c ? `<details class="box"><summary><span class="sym">history</span>타임머신<span class="state">최근 15개 보관</span></summary><div class="inner" id="historyBox"><button class="btn" data-act="loadHistory">저장 기록 보기</button></div></details>` : ''}
     ${S.isAdmin ? `<details class="box"><summary><span class="sym">shield_person</span>관리자<span class="state">관제탑</span></summary><div class="inner" id="adminBox"><button class="btn" data-act="loadErrors">오류 알림판 보기</button><p class="small muted">관리자는 모든 강사의 기수를 볼 수 있어요. 강사 추가는 기수 정보의 «강사 구글 메일»에 넣으면 돼요.</p></div></details>` : ''}
     <div class="card" style="margin-top:6px"><p class="small muted">로그인: ${esc(S.user.email)}</p><button class="btn" style="margin-top:8px" data-act="logout"><span class="sym">logout</span>로그아웃</button></div>
-    <p class="small muted" style="text-align:center;margin-top:14px">제자의 삶 반 관리 v1</p>`;
+    <p class="small muted" style="text-align:center;margin-top:14px">제자의 삶 반 관리 v2</p>`;
   d.hidden = false; $('#drawerBg').hidden = false;
 }
 function closeDrawer() { $('#drawer').hidden = true; $('#drawerBg').hidden = true; }
@@ -431,7 +519,7 @@ function courseForm(c = {}) {
     <div class="grid2"><label class="field">총 주차<input id="f_total" type="number" min="1" max="30" value="${esc(c.totalWeeks || 12)}"></label>
       <label class="field">수료: 결석 몇 번까지<input id="f_max" type="number" min="0" max="12" value="${esc(c.maxAbsent ?? 2)}"></label></div>
     <label class="field">강사 구글 메일 (쉼표로 여러 명)<input id="f_emails" value="${esc((c.instructorEmails || [S.user.email]).join(', '))}"></label>
-    <div class="row" style="justify-content:flex-end"><button class="btn" data-act="closeModal">닫기</button><button class="btn btn-primary" data-act="${c.name ? 'saveCourseInfo' : 'createCourse'}">저장</button></div>`;
+    <div class="row wrap" style="justify-content:flex-end"><button class="btn" data-act="closeModal">닫기</button><button class="btn btn-primary" data-act="${c.name ? 'saveCourseInfo' : 'createCourse'}">저장</button></div>`;
 }
 function readCourseForm() {
   const v = (id) => $('#' + id).value.trim();
@@ -448,7 +536,7 @@ function studentForm(s = {}) {
     <div class="grid2"><label class="field">후원자<input id="s_sponsor" value="${esc(s.sponsor || '')}"></label>
       <label class="field">연락처<input id="s_phone" type="tel" value="${esc(s.phone || '')}"></label></div>
     ${s.id ? `<label class="chip" style="align-self:flex-start"><input type="checkbox" id="s_drop" ${s.dropped ? 'checked' : ''}> 중도 포기 (출석부에서 빼기)</label>` : ''}
-    <div class="row" style="justify-content:flex-end">${s.id ? `<button class="btn btn-danger" data-act="delStudent" data-id="${s.id}">지우기</button>` : ''}<span style="flex:1"></span>
+    <div class="row wrap" style="justify-content:flex-end">${s.id ? `<button class="btn btn-danger" data-act="delStudent" data-id="${s.id}">지우기</button>` : ''}<span style="flex:1"></span>
       <button class="btn" data-act="closeModal">닫기</button><button class="btn btn-primary" data-act="saveStudent" data-id="${s.id || ''}">저장</button></div>`;
 }
 
@@ -551,7 +639,7 @@ document.addEventListener('click', async (e) => {
     case 'delStudent': if (confirm('이 수강생과 출석 기록을 지울까요? (타임머신으로 되돌릴 수 있어요)')) { change((c) => { c.students = c.students.filter((s) => s.id !== id); delete c.rec?.[id]; }); closeModal(); } break;
     case 'pasteStudents': modal(`<h2>명단 붙여넣기</h2><p class="small muted">엑셀·넘버스에서 한 줄에 한 명씩 복사해 붙여 넣으세요.<br>순서: 이름, 성별, 셀, 연락처, 후원자, 셀리더</p>
       <label class="field">명단<textarea id="pasteBox" placeholder="홍길동	형제	1B19	010-0000-0000	후원자	셀리더"></textarea></label>
-      <div class="row" style="justify-content:flex-end"><button class="btn" data-act="closeModal">닫기</button><button class="btn btn-primary" data-act="doPaste">추가</button></div>`); break;
+      <div class="row wrap" style="justify-content:flex-end"><button class="btn" data-act="closeModal">닫기</button><button class="btn btn-primary" data-act="doPaste">추가</button></div>`); break;
     case 'doPaste': {
       const rows = $('#pasteBox').value.split('\n').map((l) => l.split(/\t|,/).map((x) => x.trim())).filter((r) => r[0]);
       change((c) => { c.students = c.students || []; rows.forEach(([name, gender, cell, phone, sponsor, leader]) => c.students.push({ id: uid(), name, gender: gender || '형제', cell: cell || '', phone: phone || '', sponsor: sponsor || '', leader: leader || '' })); });
@@ -561,13 +649,13 @@ document.addEventListener('click', async (e) => {
     case 'addEvent': modal(`<h2>행사 추가</h2><label class="field">행사 이름<input id="e_title" placeholder="예: 하만수"></label>
       <div class="grid2"><label class="field">시작일<input id="e_date" type="date"></label><label class="field">마치는 날 (하루면 비움)<input id="e_end" type="date"></label></div>
       <label class="field">메모<input id="e_note" placeholder="예: 전원 참석"></label>
-      <div class="row" style="justify-content:flex-end"><button class="btn" data-act="closeModal">닫기</button><button class="btn btn-primary" data-act="saveEvent">저장</button></div>`); break;
+      <div class="row wrap" style="justify-content:flex-end"><button class="btn" data-act="closeModal">닫기</button><button class="btn btn-primary" data-act="saveEvent">저장</button></div>`); break;
     case 'saveEvent': {
       const title = $('#e_title').value.trim(); const date = $('#e_date').value; if (!title || !date) { toast('이름과 날짜를 넣어 주세요.'); break; }
       change((c) => { c.events = c.events || []; c.events.push({ id: uid(), title, date, end: $('#e_end').value || '', note: $('#e_note').value.trim() }); }); closeModal(); break; }
     case 'delEvent': change((c) => { c.events = c.events.filter((x) => x.id !== id); }); break;
     case 'addOff': modal(`<h2>쉬는 주 추가</h2><p class="small muted">수업이 없는 날을 고르면 뒤 주차가 한 주씩 밀려요.</p><label class="field">날짜<input id="o_date" type="date"></label>
-      <div class="row" style="justify-content:flex-end"><button class="btn" data-act="closeModal">닫기</button><button class="btn btn-primary" data-act="saveOff">저장</button></div>`); break;
+      <div class="row wrap" style="justify-content:flex-end"><button class="btn" data-act="closeModal">닫기</button><button class="btn btn-primary" data-act="saveOff">저장</button></div>`); break;
     case 'saveOff': { const d = $('#o_date').value; if (!d) break; change((c) => { c.offDates = [...new Set([...(c.offDates || []), d])].sort(); }); closeModal(); break; }
     case 'delOff': change((c) => { c.offDates = (c.offDates || []).filter((x) => x !== v); }); break;
     case 'gcal': syncCalendar(); break;
@@ -575,6 +663,10 @@ document.addEventListener('click', async (e) => {
     case 'print': doPrint(); break;
     case 'flag': change((c) => { const f = el.dataset.f; c[f] = c[f] || {}; c[f][id] = !c[f][id]; }); break;
     case 'done': change((c) => { c.done = c.done || {}; c.done[id] = !isDone(id); }); break;
+    case 'essays': openEssays(id); break;
+    case 'essayUpload': essayUpload(id); break;
+    case 'essayGet': essayGet(id); break;
+    case 'essayDel': essayDel(id, v); break;
     case 'closeDrawer': closeDrawer(); break;
     case 'closeModal': closeModal(); break;
     case 'theme': S.prefs.theme = v; savePrefs(); openDrawer(); break;

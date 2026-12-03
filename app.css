@@ -1,4 +1,7 @@
-/* 제자의 삶 반 관리 — v1 공통 부품 규격 (E안 테라코타 아치)
+/* 제자의 삶 반 관리 — v2 공통 부품 규격
+   v2 (2026-12-03): 넓은 화면은 왼쪽 메뉴+여러 칸 배치, 출석부 미리보기 화면 폭 자동 맞춤,
+   단추·칩 글자 줄바꿈 금지(공간이 좁으면 단추째 다음 줄로), 소감문 파일 목록 모양 추가.
+   이전: v1 (E안 테라코타 아치)
    글자 6단계 · 모서리(카드 26, 단추 10, 알약 999, 아치 170) · 탭 · 칩 · ⓘ */
 :root{
   --bg:#FBF3EC; --surface:#FFFFFF; --surface2:#FBEDE4; --line:#EBD9CD;
@@ -41,13 +44,13 @@ h1,h2,h3,p{margin:0}
 .login-arch p{opacity:.85;font-size:var(--fs-2)}
 
 /* 앱 틀 */
-.app{max-width:760px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+.app{max-width:1440px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
 .topbar{display:flex;align-items:center;gap:10px;padding:16px 20px 8px;position:sticky;top:0;background:var(--bg);z-index:5}
 .topbar h1{font-size:calc(var(--fs-4) * var(--scale));font-weight:600;flex:1}
 .topbar-icon{color:var(--accent-ink)}
 .view{flex:1;padding:4px 16px 110px;animation:fadein .25s ease}
 @keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(760px,100%);display:flex;justify-content:space-around;padding:8px 8px calc(12px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line);z-index:6}
+.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;display:flex;justify-content:space-around;padding:8px 8px calc(12px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line);z-index:6}
 .tabbar button{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:58px;min-height:48px;padding:6px 10px;border-radius:999px 999px 14px 14px;font-size:calc(var(--fs-1) * var(--scale));color:var(--muted);cursor:pointer}
 .tabbar button.on{background:var(--dark);color:var(--on-dark);font-weight:700}
 
@@ -146,7 +149,7 @@ details.box .inner{padding:0 16px 16px;display:flex;flex-direction:column;gap:10
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--dark);color:var(--on-dark);padding:12px 18px;border-radius:999px;font-size:var(--fs-2);z-index:30;box-shadow:var(--shadow)}
 
 /* 출석부 미리보기 */
-.paper-wrap{overflow-x:auto;background:var(--surface2);border-radius:var(--r-card);padding:12px}
+.paper-wrap{overflow-x:auto;overflow-y:hidden;background:var(--surface2);border-radius:var(--r-card);padding:12px}
 .paper{background:#fff;color:#3B2219;width:1123px;min-height:794px;padding:40px 36px 32px;display:flex;flex-direction:column;gap:14px;font-family:var(--font);font-size:12px;transform-origin:top left}
 .paper.portrait{width:794px;min-height:1123px;padding:48px}
 .paper .p-head{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:3px solid #B4532A;padding-bottom:12px}
@@ -182,3 +185,35 @@ details.box .inner{padding:0 16px 16px;display:flex;flex-direction:column;gap:10
   .view{padding:8px 24px 120px}
   .arch .big{font-size:64px}
 }
+
+/* ───── v2: 줄어드는 공간 대비 (모든 단추·칩·탭 공통) ───── */
+.btn,.chip,.tag,.seg button,.tabbar button,.weektabs button,details.box summary .state{white-space:nowrap}
+.btn .sym,.chip .sym{flex-shrink:0}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px}
+.btn-row > .btn{flex:1 1 auto}
+.row.wrap{flex-wrap:wrap}
+.person .who b,.person .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.auto-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px}
+.split{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.file-row{display:flex;align-items:center;gap:10px;background:var(--surface);border-radius:18px;padding:10px 12px;box-shadow:var(--shadow)}
+.file-row .meta{flex:1;min-width:0}
+.file-row .meta b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-row .meta span{font-size:var(--fs-1);color:var(--muted)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+
+/* 태블릿: 두 칸 */
+@media (min-width:760px){
+  .split{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+}
+/* 컴퓨터·큰 모니터: 왼쪽 메뉴 */
+@media (min-width:1024px){
+  .app{padding-left:232px;max-width:none}
+  .topbar{padding:22px 36px 10px}
+  .view{padding:8px 36px 48px;max-width:1320px;width:100%}
+  .tabbar{left:0;top:0;bottom:0;transform:none;width:216px;flex-direction:column;justify-content:flex-start;gap:6px;padding:88px 14px 24px;border-top:0;border-right:1px solid var(--line);background:var(--bg)}
+  .tabbar::before{content:"제자의 삶";position:absolute;top:28px;left:30px;font-family:var(--display);font-weight:700;font-size:22px;color:var(--accent-ink)}
+  .tabbar button{flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:0 18px;border-radius:999px;font-size:calc(var(--fs-3) * var(--scale));width:100%}
+  .toast{bottom:32px}
+  .split.wide-left{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+}
+@media (min-width:1600px){ .view{max-width:1560px} }

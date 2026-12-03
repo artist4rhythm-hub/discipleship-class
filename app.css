@@ -193,7 +193,7 @@ details.box .inner{padding:0 16px 16px;display:flex;flex-direction:column;gap:10
 .btn-row > .btn{flex:1 1 auto}
 .row.wrap{flex-wrap:wrap}
 .person .who b,.person .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.auto-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px}
+.auto-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,390px),1fr));gap:10px}
 .split{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 .file-row{display:flex;align-items:center;gap:10px;background:var(--surface);border-radius:18px;padding:10px 12px;box-shadow:var(--shadow)}
 .file-row .meta{flex:1;min-width:0}
